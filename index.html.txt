@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="zh">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Hello Kitty 游戏</title>
+  <style>
+    body { margin:0; font-family:Arial,Helvetica,sans-serif; display:flex; flex-direction:column; align-items:center; }
+    #game { border:1px solid #333; margin-top:20px; }
+    header { width:100%; padding:12px; background:#ff6699; color:#fff; text-align:center; }
+    .controls { margin-top:10px; }
+    button { padding:8px 16px; margin:0 6px; }
+  </style>
+</head>
+<body>
+  <header><h1>Hello Kitty 小游戏</h1></header>
+
+  <div class="controls">
+    <button id="saveBtn">保存分数到 Firebase</button>
+    <button id="loadBtn">从 Firebase 读取分数</button>
+    <span id="status" style="margin-left:10px;color:blue;"></span>
+  </div>
+
+  <canvas id="game" width="480" height="320"></canvas>
+
+  <!-- Firebase 兼容模式：用于 Realtime DB  -->
+  <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
+
+  <script>
+    /* ========== 已为你填好的 Firebase 配置 ========== */
+    const firebaseConfig = {
+      apiKey: "AIzaSyCDHqKwSLnHkqdtpLiL8Y5YqzcmkQF3_K4",
+      authDomain: "hellokitty-1c72e.firebaseapp.com",
+      projectId: "hellokitty-1c72e",
+      storageBucket: "hellokitty-1c72e.firebasestorage.app",
+      messagingSenderId: "621720258184",
+      appId: "1:621720258184:web:f1e9684241322335bb813d",
+      measurementId: "G-L19HZ10LPT",
+      databaseURL: "https://hellokitty-1c72e-default-rtdb.firebaseio.com"   // ⭐ 自动补上
+    };
+    firebase.initializeApp(firebaseConfig);
+    const db = firebase.database();
+
+
+    /* ========== 小游戏逻辑：弹跳小球 ========== */
+    const canvas = document.getElementById('game');
+    const ctx = canvas.getContext('2d');
+
+    let x = 240, y = 160, vx = 2, vy = 1.5;
+    let score = 0;
+
+    function update() {
+      x += vx; 
+      y += vy;
+
+      if (x < 10 || x > 470) vx *= -1;
+      if (y < 10 || y > 310) vy *= -1;
+
+      score++;
+      draw();
+      requestAnimationFrame(update);
+    }
+
+    function draw() {
+      ctx.fillStyle = "#fff0f5";  /* 甜美背景色 */
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+      ctx.fillStyle = "#ff6699";  /* Hello Kitty 风格颜色 */
+      ctx.beginPath();
+      ctx.arc(x, y, 10, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = "#000";
+      ctx.fillText("当前分数: " + score, 10, 20);
+    }
+
+    update();
+
+
+    /* ========== Firebase 数据库读写 ========== */
+    const statusEl = document.getElementById("status");
+
+    document.getElementById("saveBtn").onclick = () => {
+      db.ref("game/hellokitty/latest").set({
+        score: score,
+        time: Date.now()
+      }).then(() => {
+        statusEl.textContent = "保存成功 ✓";
+      }).catch(err => {
+        statusEl.textContent = "保存失败：" + err.message;
+      });
+    };
+
+    document.getElementById("loadBtn").onclick = () => {
+      db.ref("game/hellokitty/latest").get().then((snapshot) => {
+        if (snapshot.exists()) {
+          const data = snapshot.val();
+          statusEl.textContent = "读取成功，分数：" + data.score;
+        } else {
+          statusEl.textContent = "数据库中没有数据";
+        }
+      }).catch(err => {
+        statusEl.textContent = "读取失败：" + err.message;
+      });
+    };
+
+    /* 实时监听（可选） */
+    db.ref("game/hellokitty/latest").on("value", snap => {
+      if (snap.exists()) {
+        console.log("实时数据更新：", snap.val());
+      }
+    });
+  </script>
+</body>
+</html>
